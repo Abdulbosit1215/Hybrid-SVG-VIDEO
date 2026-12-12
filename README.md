@@ -22,10 +22,17 @@ Frame interpolators like RIFE make heavy vector motion buttery smooth, but optic
 npx skills add Abdulbosit1215/Hybrid-SVG-VIDEO
 ```
 
-### 2. Install the CLI & Python Package
+### 2. Install via npm / npx or Python (`uv`)
 
 ```bash
-# With uv (recommended)
+# Run via npx (automatically delegates to local hybrid-video or uvx)
+npx hybrid-svg-video check-env
+npx hybrid-svg-video presets
+
+# Or install globally with npm
+npm install -g hybrid-svg-video
+
+# Or install Python CLI directly with uv (recommended)
 uv tool install "git+https://github.com/Abdulbosit1215/Hybrid-SVG-VIDEO.git"
 
 # Or from a local clone with all extras (CLI + MCP Server + Local Web Studio + tests)

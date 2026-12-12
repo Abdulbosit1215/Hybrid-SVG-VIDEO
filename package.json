@@ -1,0 +1,44 @@
+{
+  "name": "hybrid-svg-video",
+  "version": "0.1.0",
+  "description": "Two-layer hybrid SVG + RIFE GPU 60 fps motion-design video engine, CLI, MCP Server, Local Web Studio, and Agent Skill.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "hybrid-svg-video": "./bin/hybrid-svg-video.mjs",
+    "hybrid-video": "./bin/hybrid-svg-video.mjs"
+  },
+  "files": [
+    "bin/",
+    "skills/",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "svg",
+    "rife",
+    "video",
+    "motion-design",
+    "60fps",
+    "ffmpeg",
+    "resvg",
+    "playwright",
+    "mcp",
+    "mcp-server",
+    "agent-skill"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Abdulbosit1215/Hybrid-SVG-VIDEO.git"
+  },
+  "homepage": "https://github.com/Abdulbosit1215/Hybrid-SVG-VIDEO#readme",
+  "bugs": {
+    "url": "https://github.com/Abdulbosit1215/Hybrid-SVG-VIDEO/issues"
+  },
+  "scripts": {
+    "check": "node ./bin/hybrid-svg-video.mjs --help"
+  }
+}
