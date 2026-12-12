@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <title>Hybrid SVG + RIFE Studio</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111317;
+      --surface: #181b21;
+      --surface-2: #20242c;
+      --border: #2c313c;
+      --ink: #eceff4;
+      --muted: #98a2b3;
+      --accent: #3b82f6;
+      --accent-ink: #ffffff;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --radius-s: 4px;
+      --radius-l: 8px;
+      --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, monospace;
+      accent-color: var(--accent);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    :where(button, input, select, a):focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .app-shell {
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: 52px 1fr auto;
+      grid-template-columns: 1fr 320px;
+      grid-template-areas:
+        "topbar topbar"
+        "stage inspector"
+        "timeline timeline";
+    }
+
+    @media (max-width: 980px) {
+      .app-shell {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto auto auto auto;
+        grid-template-areas:
+          "topbar"
+          "stage"
+          "timeline"
+          "inspector";
+      }
+    }
+
+    /* Top bar */
+    header.topbar {
+      grid-area: topbar;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 0 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .brand h1 {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .meta-tag {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .layer-toggle-group {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-s);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 6px 12px;
+      min-block-size: 32px;
+      border-radius: var(--radius-s);
+      cursor: pointer;
+    }
+
+    .btn:hover {
+      background: #282d38;
+    }
+
+    .btn[aria-pressed="true"] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    .btn-quiet {
+      border-color: transparent;
+      background: transparent;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 600;
+    }
+
+    .btn-primary:hover {
+      background: #2563eb;
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* Stage monitor */
+    main.stage-area {
+      grid-area: stage;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      gap: 12px;
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    .monitor-frame {
+      position: relative;
+      width: 100%;
+      max-width: 1120px;
+      aspect-ratio: 16 / 9;
+      background: #090b0f;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-s);
+      overflow: hidden;
+    }
+
+    .monitor-frame.checkerboard {
+      background-color: #161920;
+      background-image:
+        linear-gradient(45deg, #212630 25%, transparent 25%),
+        linear-gradient(-45deg, #212630 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #212630 75%),
+        linear-gradient(-45deg, transparent 75%, #212630 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+    }
+
+    .layer1-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      user-select: none;
+      pointer-events: none;
+    }
+
+    .layer2-host {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .layer2-iframe {
+      position: absolute;
+      top: 0;
+      left: 0;
+      border: 0;
+      background: transparent;
+      transform-origin: top left;
+    }
+
+    .stage-caption {
+      width: 100%;
+      max-width: 1120px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Right Inspector */
+    aside.inspector {
+      grid-area: inspector;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      overflow-y: auto;
+    }
+
+    @media (max-width: 980px) {
+      aside.inspector {
+        border-left: 0;
+        border-top: 1px solid var(--border);
+      }
+    }
+
+    .panel-section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .panel-section:last-child {
+      border-bottom: 0;
+      padding-bottom: 0;
+    }
+
+    .panel-section h2 {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .field-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field-row label {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    select, input[type="text"], input[type="number"] {
+      width: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-s);
+      padding: 6px 8px;
+      min-block-size: 32px;
+      font-family: inherit;
+      font-size: 13px;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 0;
+    }
+
+    .check-row label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .status-dot.ok { background: var(--ok); }
+    .status-dot.warn { background: var(--warn); }
+    .status-dot.err { background: var(--danger); }
+
+    .beat-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .beat-item {
+      display: grid;
+      grid-template-columns: 1fr 74px 28px;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .beat-jump {
+      text-align: left;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .beat-add-form {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 6px;
+    }
+
+    .lint-box {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-s);
+      padding: 8px;
+      color: var(--muted);
+    }
+
+    .lint-box.pass { border-color: #1f4d2e; color: #86efac; }
+    .lint-box.fail { border-color: #5c2121; color: #fca5a5; }
+
+    progress.render-progress {
+      width: 100%;
+      height: 8px;
+    }
+
+    .render-log {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+      min-height: 18px;
+    }
+
+    video.preview-video {
+      width: 100%;
+      border-radius: var(--radius-s);
+      border: 1px solid var(--border);
+      background: #000;
+      margin-top: 6px;
+    }
+
+    /* Bottom Timeline Deck */
+    footer.timeline-deck {
+      grid-area: timeline;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 12px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .transport-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .transport-buttons {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .timecode {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--ink);
+    }
+
+    .scrubber-wrap {
+      position: relative;
+      padding-top: 22px;
+    }
+
+    .beat-track {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 20px;
+    }
+
+    .beat-pin {
+      position: absolute;
+      top: 0;
+      transform: translateX(-50%);
+      background: var(--surface-2);
+      border: 1px solid var(--accent);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 3px;
+      cursor: ew-resize;
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    .beat-pin:hover {
+      background: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    #timeline-slider {
+      width: 100%;
+      display: block;
+      cursor: pointer;
+    }
+
+    .visually-hidden {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <h1 id="project-title">Hybrid SVG + RIFE Studio</h1>
+        <span id="project-specs" class="meta-tag">1920x1080 | 24→60 fps</span>
+      </div>
+
+      <div class="layer-toggle-group" role="group" aria-label="Layer visibility">
+        <button type="button" class="btn btn-quiet" data-layer-mode="composite" aria-pressed="true">Composite</button>
+        <button type="button" class="btn btn-quiet" data-layer-mode="layer1" aria-pressed="false">Layer 1 SVG</button>
+        <button type="button" class="btn btn-quiet" data-layer-mode="layer2" aria-pressed="false">Layer 2 HTML</button>
+      </div>
+      <button id="btn-reload" type="button" class="btn">Reload Layers</button>
+    </header>
+
+    <main class="stage-area">
+      <div id="monitor-frame" class="monitor-frame">
+        <img id="layer1-img" class="layer1-img" alt="Layer 1 SVG background frame" />
+        <div id="layer2-host" class="layer2-host">
+          <iframe id="layer2-iframe" class="layer2-iframe" title="Layer 2 foreground HTML overlay preview"></iframe>
+        </div>
+      </div>
+      <div class="stage-caption">
+        <span id="stage-scene-label">Scene: scene_01</span>
+        <span id="stage-frame-label">Frame 000 / 180</span>
+      </div>
+    </main>
+
+    <aside class="inspector" aria-label="Scene and export controls">
+      <section class="panel-section">
+        <h2>Scene &amp; Lint</h2>
+        <div class="field-row">
+          <label for="scene-select">Active scene</label>
+          <select id="scene-select"></select>
+        </div>
+        <div id="lint-box" class="lint-box">Checking layers…</div>
+      </section>
+
+      <section class="panel-section">
+        <h2>Timeline Beats</h2>
+        <ul id="beat-list" class="beat-list"></ul>
+        <form id="beat-add-form" class="beat-add-form">
+          <label for="new-beat-name" class="visually-hidden">New beat name</label>
+          <input id="new-beat-name" type="text" placeholder="Beat name at playhead" required />
+          <button type="submit" class="btn">Add</button>
+        </form>
+      </section>
+
+      <section class="panel-section">
+        <h2>GPU Render &amp; Export</h2>
+        <div class="check-row">
+          <label for="toggle-rife">
+            <input id="toggle-rife" type="checkbox" checked />
+            <span>RIFE v4+ 24→60 fps</span>
+          </label>
+          <span id="env-rife-dot" class="status-dot" title="RIFE status"></span>
+        </div>
+
+        <div class="field-row">
+          <label for="encoder-select">Video encoder</label>
+          <select id="encoder-select">
+            <option value="nvenc">GPU NVENC (h264_nvenc)</option>
+            <option value="cpu">CPU Fallback (libx264)</option>
+          </select>
+        </div>
+
+        <button id="btn-render" type="button" class="btn btn-primary">Render 60 fps MP4</button>
+        <progress id="render-progress" class="render-progress" value="0" max="100"></progress>
+        <div id="render-log" class="render-log" aria-live="polite">Idle</div>
+
+        <div id="video-result" hidden>
+          <video id="preview-video" class="preview-video" controls></video>
+          <a id="download-link" class="btn" style="display:inline-block;margin-top:6px;text-decoration:none;" download>Download MP4</a>
+        </div>
+      </section>
+    </aside>
+
+    <footer class="timeline-deck">
+      <div class="transport-bar">
+        <div class="transport-buttons">
+          <button id="btn-play" type="button" class="btn">Play</button>
+          <button id="btn-step-back" type="button" class="btn" aria-label="Step back one frame">-1f</button>
+          <button id="btn-step-fwd" type="button" class="btn" aria-label="Step forward one frame">+1f</button>
+          <button id="btn-reset" type="button" class="btn">0.00s</button>
+        </div>
+        <div id="timecode" class="timecode">0.00s / 3.00s</div>
+      </div>
+
+      <div class="scrubber-wrap">
+        <div id="beat-track" class="beat-track" aria-label="Draggable beat markers"></div>
+        <label for="timeline-slider" class="visually-hidden">Timeline position in seconds</label>
+        <input id="timeline-slider" type="range" min="0" max="3" step="0.0167" value="0" />
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const state = {
+      config: null,
+      sceneIndex: 0,
+      t: 0,
+      playing: false,
+      layerMode: "composite",
+      rafId: null,
+      lastTick: 0,
+      bgFetchInFlight: false,
+      bgPendingT: null,
+      lastBlobUrl: null,
+      ws: null,
+    };
+
+    const elTitle = document.getElementById("project-title");
+    const elSpecs = document.getElementById("project-specs");
+    const elMonitor = document.getElementById("monitor-frame");
+    const elLayer1 = document.getElementById("layer1-img");
+    const elLayer2Host = document.getElementById("layer2-host");
+    const elLayer2Frame = document.getElementById("layer2-iframe");
+    const elSceneSelect = document.getElementById("scene-select");
+    const elSceneLabel = document.getElementById("stage-scene-label");
+    const elFrameLabel = document.getElementById("stage-frame-label");
+    const elLintBox = document.getElementById("lint-box");
+    const elBeatList = document.getElementById("beat-list");
+    const elBeatTrack = document.getElementById("beat-track");
+    const elBeatAddForm = document.getElementById("beat-add-form");
+    const elNewBeatName = document.getElementById("new-beat-name");
+    const elSlider = document.getElementById("timeline-slider");
+    const elTimecode = document.getElementById("timecode");
+    const elBtnPlay = document.getElementById("btn-play");
+    const elBtnBack = document.getElementById("btn-step-back");
+    const elBtnFwd = document.getElementById("btn-step-fwd");
+    const elBtnReset = document.getElementById("btn-reset");
+    const elBtnReload = document.getElementById("btn-reload");
+    const elToggleRife = document.getElementById("toggle-rife");
+    const elEncoder = document.getElementById("encoder-select");
+    const elRifeDot = document.getElementById("env-rife-dot");
+    const elBtnRender = document.getElementById("btn-render");
+    const elProgress = document.getElementById("render-progress");
+    const elRenderLog = document.getElementById("render-log");
+    const elVideoResult = document.getElementById("video-result");
+    const elPreviewVideo = document.getElementById("preview-video");
+    const elDownloadLink = document.getElementById("download-link");
+
+    function currentScene() {
+      return state.config.scenes[state.sceneIndex];
+    }
+
+    function scaleLayer2Iframe() {
+      if (!state.config) return;
+      const rect = elMonitor.getBoundingClientRect();
+      const scale = Math.min(rect.width / state.config.width, rect.height / state.config.height);
+      elLayer2Frame.style.width = `${state.config.width}px`;
+      elLayer2Frame.style.height = `${state.config.height}px`;
+      elLayer2Frame.style.transform = `scale(${scale})`;
+    }
+
+    window.addEventListener("resize", scaleLayer2Iframe);
+
+    function applyLayerMode(mode) {
+      state.layerMode = mode;
+      document.querySelectorAll("[data-layer-mode]").forEach((btn) => {
+        btn.setAttribute("aria-pressed", String(btn.dataset.layerMode === mode));
+      });
+      elLayer1.style.display = mode === "layer2" ? "none" : "block";
+      elLayer2Host.style.display = mode === "layer1" ? "none" : "block";
+      elMonitor.classList.toggle("checkerboard", mode === "layer2");
+    }
+
+    document.querySelectorAll("[data-layer-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => applyLayerMode(btn.dataset.layerMode));
+    });
+
+    async function fetchBgFrame(t) {
+      if (state.bgFetchInFlight) {
+        state.bgPendingT = t;
+        return;
+      }
+      state.bgFetchInFlight = true;
+      const scene = currentScene();
+      try {
+        const res = await fetch(`/api/scenes/${encodeURIComponent(scene.id)}/bg.svg?t=${t.toFixed(4)}`);
+        if (res.ok) {
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          elLayer1.src = url;
+          if (state.lastBlobUrl) URL.revokeObjectURL(state.lastBlobUrl);
+          state.lastBlobUrl = url;
+        }
+      } finally {
+        state.bgFetchInFlight = false;
+        if (state.bgPendingT !== null) {
+          const nextT = state.bgPendingT;
+          state.bgPendingT = null;
+          fetchBgFrame(nextT);
+        }
+      }
+    }
+
+    function seekTo(t) {
+      const scene = currentScene();
+      const fps = state.config.target_fps;
+      state.t = Math.max(0, Math.min(scene.duration, t));
+      elSlider.value = state.t.toFixed(4);
+
+      const totalFrames = Math.max(1, Math.round(scene.duration * fps));
+      const frameIdx = Math.min(totalFrames - 1, Math.round(state.t * fps));
+      elTimecode.textContent = `${state.t.toFixed(2)}s / ${scene.duration.toFixed(2)}s`;
+      elFrameLabel.textContent = `Frame ${String(frameIdx).padStart(3, "0")} / ${totalFrames}`;
+
+      if (elLayer2Frame.contentWindow) {
+        elLayer2Frame.contentWindow.postMessage({ type: "seek", t: state.t }, "*");
+      }
+      if (state.layerMode !== "layer2") {
+        fetchBgFrame(state.t);
+      }
+    }
+
+    async function persistBeats(newBeats) {
+      const scene = currentScene();
+      const res = await fetch(`/api/scenes/${encodeURIComponent(scene.id)}/beats`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ beats: newBeats }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: "Failed to save beats" }));
+        elRenderLog.textContent = `Beat error: ${err.detail}`;
+        return;
+      }
+      const updatedScene = await res.json();
+      state.config.scenes[state.sceneIndex] = updatedScene;
+      renderBeatsUI();
+      if (elLayer2Frame.contentWindow) {
+        elLayer2Frame.contentWindow.postMessage(
+          { type: "config", config: { beats: updatedScene.beats }, t: state.t },
+          "*"
+        );
+      }
+      fetchBgFrame(state.t);
+    }
+
+    function renderBeatsUI() {
+      const scene = currentScene();
+      const entries = Object.entries(scene.beats || {}).sort((a, b) => a[1] - b[1]);
+
+      // Inspector list
+      elBeatList.innerHTML = "";
+      for (const [name, ts] of entries) {
+        const li = document.createElement("li");
+        li.className = "beat-item";
+
+        const jumpBtn = document.createElement("button");
+        jumpBtn.type = "button";
+        jumpBtn.className = "btn beat-jump";
+        jumpBtn.textContent = name;
+        jumpBtn.addEventListener("click", () => seekTo(ts));
+
+        const numInput = document.createElement("input");
+        numInput.type = "number";
+        numInput.step = "0.05";
+        numInput.min = "0";
+        numInput.max = String(scene.duration);
+        numInput.value = ts.toFixed(2);
+        numInput.setAttribute("aria-label", `${name} timestamp in seconds`);
+        numInput.addEventListener("change", () => {
+          const val = Math.max(0, Math.min(scene.duration, parseFloat(numInput.value) || 0));
+          const updated = { ...scene.beats, [name]: Number(val.toFixed(3)) };
+          persistBeats(updated);
+        });
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn";
+        delBtn.textContent = "×";
+        delBtn.setAttribute("aria-label", `Remove beat ${name}`);
+        delBtn.addEventListener("click", () => {
+          const updated = { ...scene.beats };
+          delete updated[name];
+          persistBeats(updated);
+        });
+
+        li.append(jumpBtn, numInput, delBtn);
+        elBeatList.appendChild(li);
+      }
+
+      // Draggable timeline pins
+      elBeatTrack.innerHTML = "";
+      for (const [name, ts] of entries) {
+        const pin = document.createElement("button");
+        pin.type = "button";
+        pin.className = "beat-pin";
+        pin.textContent = name;
+        const pct = scene.duration > 0 ? (ts / scene.duration) * 100 : 0;
+        pin.style.left = `${pct}%`;
+
+        let dragging = false;
+        let moved = false;
+        let startX = 0;
+        pin.addEventListener("pointerdown", (ev) => {
+          dragging = true;
+          moved = false;
+          startX = ev.clientX;
+          pin.setPointerCapture(ev.pointerId);
+        });
+        pin.addEventListener("pointermove", (ev) => {
+          if (!dragging) return;
+          if (Math.abs(ev.clientX - startX) > 3) moved = true;
+          const rect = elBeatTrack.getBoundingClientRect();
+          const ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+          const nextT = Number((ratio * scene.duration).toFixed(3));
+          pin.style.left = `${ratio * 100}%`;
+          seekTo(nextT);
+        });
+        pin.addEventListener("pointerup", (ev) => {
+          if (!dragging) return;
+          dragging = false;
+          if (!moved) return;
+          const rect = elBeatTrack.getBoundingClientRect();
+          const ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+          const nextT = Number((ratio * scene.duration).toFixed(3));
+          persistBeats({ ...scene.beats, [name]: nextT });
+        });
+        pin.addEventListener("click", () => {
+          if (moved) {
+            moved = false;
+            return;
+          }
+          seekTo(ts);
+        });
+        elBeatTrack.appendChild(pin);
+      }
+    }
+
+    elBeatAddForm.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const name = elNewBeatName.value.trim();
+      if (!name) return;
+      const scene = currentScene();
+      const updated = { ...scene.beats, [name]: Number(state.t.toFixed(3)) };
+      elNewBeatName.value = "";
+      persistBeats(updated);
+    });
+
+    function loadActiveScene() {
+      const scene = currentScene();
+      elSceneLabel.textContent = `Scene: ${scene.id} (${scene.duration.toFixed(2)}s)`;
+      elSlider.min = "0";
+      elSlider.max = String(scene.duration);
+      elSlider.step = String(Number((1 / state.config.target_fps).toFixed(5)));
+      elMonitor.style.aspectRatio = `${state.config.width} / ${state.config.height}`;
+      scaleLayer2Iframe();
+
+      elLayer2Frame.onload = () => {
+        scaleLayer2Iframe();
+        seekTo(state.t);
+      };
+      elLayer2Frame.src = `/api/scenes/${encodeURIComponent(scene.id)}/fg.html?ts=${Date.now()}`;
+      renderBeatsUI();
+      seekTo(0);
+    }
+
+    function togglePlay() {
+      state.playing = !state.playing;
+      elBtnPlay.textContent = state.playing ? "Pause" : "Play";
+      if (state.playing) {
+        state.lastTick = performance.now();
+        const step = (now) => {
+          if (!state.playing) return;
+          const dt = (now - state.lastTick) / 1000;
+          state.lastTick = now;
+          const scene = currentScene();
+          let nextT = state.t + dt;
+          if (nextT >= scene.duration) nextT = 0;
+          seekTo(nextT);
+          state.rafId = requestAnimationFrame(step);
+        };
+        state.rafId = requestAnimationFrame(step);
+      } else if (state.rafId) {
+        cancelAnimationFrame(state.rafId);
+      }
+    }
+
+    elBtnPlay.addEventListener("click", togglePlay);
+    elBtnBack.addEventListener("click", () => seekTo(state.t - 1 / state.config.target_fps));
+    elBtnFwd.addEventListener("click", () => seekTo(state.t + 1 / state.config.target_fps));
+    elBtnReset.addEventListener("click", () => seekTo(0));
+    elBtnReload.addEventListener("click", async () => {
+      const prevT = state.t;
+      const cfg = await fetch("/api/config").then((r) => r.json());
+      state.config = cfg;
+      loadActiveScene();
+      seekTo(Math.min(prevT, currentScene().duration));
+      refreshValidationAndEnv();
+    });
+    elSlider.addEventListener("input", () => seekTo(parseFloat(elSlider.value)));
+
+    window.addEventListener("keydown", (ev) => {
+      if (ev.target.tagName === "INPUT" || ev.target.tagName === "SELECT") return;
+      if (ev.code === "Space") {
+        ev.preventDefault();
+        togglePlay();
+      } else if (ev.code === "ArrowRight") {
+        ev.preventDefault();
+        seekTo(state.t + 1 / state.config.target_fps);
+      } else if (ev.code === "ArrowLeft") {
+        ev.preventDefault();
+        seekTo(state.t - 1 / state.config.target_fps);
+      }
+    });
+
+    async function refreshValidationAndEnv() {
+      const [valRes, envRes] = await Promise.all([
+        fetch("/api/validate").then((r) => r.json()).catch(() => null),
+        fetch("/api/env").then((r) => r.json()).catch(() => null),
+      ]);
+
+      if (valRes) {
+        elLintBox.classList.remove("pass", "fail");
+        if (valRes.ok) {
+          elLintBox.classList.add("pass");
+          elLintBox.textContent = "All scene layers passed validation.";
+        } else {
+          elLintBox.classList.add("fail");
+          const errs = Object.entries(valRes.results)
+            .flatMap(([k, v]) => (v.errors || []).map((e) => `${k}: ${e}`));
+          elLintBox.textContent = errs.join(" | ");
+        }
+      }
+
+      if (envRes) {
+        elRifeDot.className = `status-dot ${envRes.can_use_rife ? "ok" : "warn"}`;
+        elRifeDot.title = envRes.can_use_rife ? "RIFE v4+ ready" : "RIFE unavailable (will fallback to native fps)";
+        if (!envRes.can_use_nvenc) {
+          elEncoder.value = "cpu";
+        }
+      }
+    }
+
+    elBtnRender.addEventListener("click", () => {
+      const proto = location.protocol === "https:" ? "wss" : "ws";
+      const ws = new WebSocket(`${proto}://${location.host}/ws/render`);
+      elBtnRender.disabled = true;
+      elProgress.value = 0;
+      elRenderLog.textContent = "Connecting to render pipeline…";
+      elVideoResult.hidden = true;
+
+      ws.onopen = () => {
+        ws.send(
+          JSON.stringify({
+            action: "render",
+            use_rife: elToggleRife.checked,
+            use_nvenc: elEncoder.value === "nvenc",
+          })
+        );
+      };
+
+      ws.onmessage = (ev) => {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === "started") {
+          elRenderLog.textContent = "Starting two-layer pipeline…";
+        } else if (msg.type === "progress") {
+          elProgress.value = msg.percent || 0;
+          elRenderLog.textContent = `[${msg.scene_id}] ${msg.stage}: ${msg.current}/${msg.total} (${msg.percent}%)`;
+        } else if (msg.type === "completed") {
+          elProgress.value = 100;
+          const m = msg.result.metadata;
+          elRenderLog.textContent = `Done in ${msg.result.elapsed_seconds}s — ${m.width}x${m.height} @ ${m.r_frame_rate}`;
+          elPreviewVideo.src = msg.video_url;
+          elDownloadLink.href = msg.video_url;
+          elVideoResult.hidden = false;
+          elBtnRender.disabled = false;
+          ws.close();
+        } else if (msg.type === "error") {
+          elRenderLog.textContent = `Render failed: ${msg.message}`;
+          elBtnRender.disabled = false;
+          ws.close();
+        }
+      };
+
+      ws.onerror = () => {
+        elRenderLog.textContent = "WebSocket connection failed.";
+        elBtnRender.disabled = false;
+      };
+    });
+
+    async function bootstrap() {
+      const cfg = await fetch("/api/config").then((r) => r.json());
+      state.config = cfg;
+      elTitle.textContent = `${cfg.name} — Hybrid Studio`;
+      elSpecs.textContent = `${cfg.width}x${cfg.height} | ${cfg.bg_fps}→${cfg.target_fps} fps`;
+
+      elSceneSelect.innerHTML = "";
+      cfg.scenes.forEach((sc, idx) => {
+        const opt = document.createElement("option");
+        opt.value = String(idx);
+        opt.textContent = `${sc.id} (${sc.duration}s)`;
+        elSceneSelect.appendChild(opt);
+      });
+      elSceneSelect.addEventListener("change", () => {
+        state.sceneIndex = Number(elSceneSelect.value);
+        loadActiveScene();
+      });
+
+      loadActiveScene();
+      refreshValidationAndEnv();
+    }
+
+    bootstrap();
+  </script>
+</body>
+</html>

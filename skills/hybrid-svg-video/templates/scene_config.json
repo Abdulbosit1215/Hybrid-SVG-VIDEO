@@ -1,0 +1,24 @@
+{
+  "name": "starter-motion",
+  "width": 1920,
+  "height": 1080,
+  "bg_fps": 24,
+  "target_fps": 60,
+  "rife_model": "rife-v4.6",
+  "scenes": [
+    {
+      "id": "scene_01",
+      "duration": 3.0,
+      "beats": {
+        "title_in": 0.25,
+        "accent_pulse": 1.5,
+        "outro_fade": 2.46
+      },
+      "use_rife": null,
+      "bg_generator": "bg_generator.py",
+      "fg_overlay": "fg_overlay.html",
+      "fg_mode": "html"
+    }
+  ],
+  "audio": null
+}

@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+dist/
+.pytest_cache/
+.ruff_cache/
+
+# Render outputs & build artifacts
+build/
+tmp/
+out/
+*.mp4
+*.mkv
+*.mov
+*.webm
+*.gif
+
+# Keep tracked README showcase assets
+!assets/hero_comparison.gif
+!assets/hero_comparison_still.png
+
+# OS / IDE / Logs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

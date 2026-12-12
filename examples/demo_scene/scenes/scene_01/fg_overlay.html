@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Layer 2 Overlay</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .stage {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      text-align: center;
+      color: #f8fafc;
+    }
+    .badge {
+      padding: 8px 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: rgba(15, 23, 42, 0.58);
+      color: #7dd3fc;
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    .title {
+      font-size: 88px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+      color: #ffffff;
+      text-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transform: translateY(28px);
+    }
+    .subtitle {
+      font-size: 28px;
+      font-weight: 400;
+      color: rgba(226, 232, 240, 0.88);
+      letter-spacing: 0.01em;
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    .accent-bar {
+      width: 120px;
+      height: 4px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8, #818cf8);
+      transform: scaleX(0);
+      opacity: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div id="badge" class="badge">HYBRID SVG + RIFE 60FPS</div>
+    <h1 id="title" class="title">Razor-Sharp Motion</h1>
+    <div id="accent" class="accent-bar"></div>
+    <p id="subtitle" class="subtitle">GPU-smoothed vectors beneath native 60 fps typography</p>
+  </div>
+
+  <script>
+    const cfg = window.__SCENE_CONFIG__ || {
+      duration: 3.0,
+      beats: { title_in: 0.25, accent_pulse: 1.4, outro_fade: 2.45 }
+    };
+
+    const elBadge = document.getElementById("badge");
+    const elTitle = document.getElementById("title");
+    const elAccent = document.getElementById("accent");
+    const elSubtitle = document.getElementById("subtitle");
+
+    function clamp(v, lo = 0, hi = 1) {
+      return Math.max(lo, Math.min(hi, v));
+    }
+
+    function easeOutCubic(x) {
+      const c = clamp(x);
+      return 1 - Math.pow(1 - c, 3);
+    }
+
+    window.__seekTo = function (t) {
+      const beats = cfg.beats || {};
+      const dur = cfg.duration || 3.0;
+      const titleIn = beats.title_in ?? 0.25;
+      const pulseAt = beats.accent_pulse ?? dur * 0.5;
+      const outroAt = beats.outro_fade ?? dur * 0.82;
+
+      const outroProgress = clamp((t - outroAt) / Math.max(0.15, dur - outroAt));
+      const masterAlpha = 1 - easeOutCubic(outroProgress);
+
+      const pBadge = easeOutCubic((t - (titleIn - 0.1)) / 0.45);
+      const pTitle = easeOutCubic((t - titleIn) / 0.55);
+      const pAccent = easeOutCubic((t - (titleIn + 0.25)) / 0.50);
+      const pSub = easeOutCubic((t - (titleIn + 0.35)) / 0.55);
+
+      const pulseBoost = Math.exp(-Math.pow((t - pulseAt) / 0.22, 2));
+      const titleScale = 1 + 0.025 * pulseBoost;
+
+      elBadge.style.opacity = (pBadge * masterAlpha).toFixed(4);
+      elBadge.style.transform = `translateY(${((1 - pBadge) * 16).toFixed(2)}px)`;
+
+      elTitle.style.opacity = (pTitle * masterAlpha).toFixed(4);
+      elTitle.style.transform = `translateY(${((1 - pTitle) * 28).toFixed(2)}px) scale(${titleScale.toFixed(4)})`;
+
+      elAccent.style.opacity = (pAccent * masterAlpha).toFixed(4);
+      elAccent.style.transform = `scaleX(${(pAccent * (1 + 0.35 * pulseBoost)).toFixed(4)})`;
+
+      elSubtitle.style.opacity = (pSub * masterAlpha).toFixed(4);
+      elSubtitle.style.transform = `translateY(${((1 - pSub) * 20).toFixed(2)}px)`;
+    };
+
+    window.__seekTo(0);
+  </script>
+</body>
+</html>
