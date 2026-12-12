@@ -19,18 +19,18 @@ Frame interpolators like RIFE make heavy vector motion buttery smooth, but optic
 ### 1. Install the Agent Skill (1 command)
 
 ```bash
-npx skills add <your-github-user>/hybrid-svg-video
+npx skills add Abdulbosit1215/Hybrid-SVG-VIDEO
 ```
 
 ### 2. Install the CLI & Python Package
 
 ```bash
 # With uv (recommended)
-uv tool install "git+https://github.com/<your-github-user>/hybrid-svg-video.git"
+uv tool install "git+https://github.com/Abdulbosit1215/Hybrid-SVG-VIDEO.git"
 
 # Or from a local clone with all extras (CLI + MCP Server + Local Web Studio + tests)
-git clone https://github.com/<your-github-user>/hybrid-svg-video.git
-cd hybrid-svg-video
+git clone https://github.com/Abdulbosit1215/Hybrid-SVG-VIDEO.git
+cd Hybrid-SVG-VIDEO
 uv sync --extra all
 uv run playwright install chromium
 ```
