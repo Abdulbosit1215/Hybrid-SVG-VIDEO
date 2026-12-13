@@ -2,7 +2,7 @@
   "name": "hybrid-svg-video",
   "version": "0.1.0",
   "description": "Two-layer hybrid SVG + RIFE GPU 60 fps motion-design video engine, CLI, MCP Server, Local Web Studio, and Agent Skill.",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "type": "module",
   "bin": {
     "hybrid-svg-video": "./bin/hybrid-svg-video.mjs",
