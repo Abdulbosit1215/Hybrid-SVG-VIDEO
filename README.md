@@ -1,102 +1,139 @@
-# hybrid-svg-video
+<div align="center">
 
-An open-source **two-layer hybrid SVG + RIFE GPU 60 fps** motion-design video engine, CLI, MCP Server, Local Web Studio, and reusable Agent Skill.
+# Hybrid SVG + RIFE GPU Video
 
-![Single-Layer RIFE vs Two-Layer Hybrid 60fps Comparison](assets/hero_comparison.gif)
+**Two-layer 60 fps motion-design video engine — GPU-smoothed SVG backgrounds beneath razor-sharp native 60 fps HTML/GSAP typography.**
 
-## Why Two Layers?
+[![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/tag/Abdulbosit1215/Hybrid-SVG-VIDEO?label=release&color=2563eb)](https://github.com/Abdulbosit1215/Hybrid-SVG-VIDEO/tags)
+[![Python](https://img.shields.io/badge/Python-3.11%2B-3776ab?logo=python&logoColor=white)](pyproject.toml)
+[![Node](https://img.shields.io/badge/Node-18%2B-339933?logo=node.js&logoColor=white)](package.json)
+[![MCP](https://img.shields.io/badge/MCP-5%20Tools-7c3aed)](src/hybrid_video/mcp_server.py)
+[![RIFE](https://img.shields.io/badge/RIFE-v4.6%20Vulkan-f59e0b)](https://github.com/nihui/rife-ncnn-vulkan)
+[![GitHub Stars](https://img.shields.io/github/stars/Abdulbosit1215/Hybrid-SVG-VIDEO?style=social)](https://github.com/Abdulbosit1215/Hybrid-SVG-VIDEO)
 
-Frame interpolators like RIFE make heavy vector motion buttery smooth, but optical flow smears or warps fast-moving typography and sharp UI lines. `hybrid-svg-video` splits every scene into two deterministic layers:
+<br />
 
-1. **Layer 1 (Background / Heavy Motion):** Deterministic SVG frames rendered at 24 fps via `resvg`, stripped to 3-channel RGB (preventing `rife-ncnn-vulkan` RGBA stride corruption), and interpolated to 60 fps on the GPU using a **RIFE v4+** model (`rife-v4.6`).
-2. **Layer 2 (Foreground / Crisp Typography & UI):** Transparent HTML/CSS/GSAP (or SVG) overlays captured natively at 60 fps with alpha channel via a single reused Playwright/Chromium session driven by `window.__seekTo(t)`.
-3. **Composite & Encode:** FFmpeg merges Layer 2 over Layer 1 per isolated scene (zero cross-scene RIFE morphing), concatenates scenes, muxes optional audio (`volume`, `fade_in`, `fade_out`), encodes with `h264_nvenc` (auto-fallback to `libx264`), and verifies resolution, `60/1` frame rate, and duration via `ffprobe`.
+<img src="assets/hero_comparison.gif" alt="Single-Layer RIFE vs Two-Layer Hybrid 60fps Comparison" width="880" />
+
+<sub><b>Left:</b> Single-layer RIFE (24 → 60 fps) warps fast-moving text and background lines &nbsp;•&nbsp; <b>Right:</b> Two-Layer Hybrid keeps typography pixel-exact at native 60 fps over RIFE-smoothed SVG motion.</sub>
+
+</div>
+
+---
+
+## Highlights
+
+- **Zero Text Smear at 60 fps:** Separates heavy vector motion (Layer 1) from crisp HTML/CSS/GSAP UI & typography (Layer 2).
+- **Zero-Drift 24 → 60 fps Alignment:** Aligns Layer 1 endpoints to `(target_frames - 1) / target_fps` and strips `resvg` RGBA output to 3-channel RGB before RIFE, preventing both timing drift and Windows `rife-ncnn-vulkan` stride striping.
+- **Per-Scene Cut Isolation:** Every scene renders in an isolated folder before FFmpeg concatenation—zero optical-flow morphing across hard cuts.
+- **Built-In Static Linter:** Blocks `<text>` in Layer 1, missing opaque background `<rect>`, unpaused GSAP timelines, and non-deterministic JS (`Date.now()`, `setTimeout()`, `Math.random()`).
+- **One Engine, Four Interfaces:** **CLI** (`hybrid-video`), **MCP Server** (5 tools for AI coding agents), **Local Web Studio UI** (dual-layer canvas + draggable beat pins + live WebSocket render progress), and **Agent Skill** (`skills/hybrid-svg-video/`).
+- **Graceful Hardware Fallbacks:** Auto-falls back from `h264_nvenc` to `libx264` and from `rife-ncnn-vulkan` to native 60 fps on CPU-only machines.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    C["scene_config.json"] --> L1["Layer 1: bg_generator.py<br/>24 fps SVG"]
+    C --> L2["Layer 2: fg_overlay.html<br/>60 fps Transparent UI"]
+
+    L1 --> R["resvg (parallel)<br/>3-ch RGB PNG"]
+    R --> RIFE["rife-ncnn-vulkan<br/>RIFE v4.6 GPU (60 fps)"]
+
+    L2 --> PW["Playwright Chromium<br/>omit_background=True"]
+
+    RIFE --> FF["FFmpeg Overlay & Concat<br/>h264_nvenc / libx264 + Audio"]
+    PW --> FF
+    FF --> VER["ffprobe Verify<br/>60/1 fps • Res • Duration"]
+    VER --> OUT["Final 60 fps MP4"]
+```
 
 ---
 
 ## Installation
 
-### 1. Install the Agent Skill (1 command)
+### 1. Agent Skill (1 command)
 
 ```bash
 npx skills add Abdulbosit1215/Hybrid-SVG-VIDEO
 ```
 
-### 2. Install via npm / npx or Python (`uv`)
+### 2. CLI via `npm` / `npx` or Python (`uv`)
 
 ```bash
-# Run via npx (automatically delegates to local hybrid-video or uvx)
+# Run on-demand via npx (delegates to local hybrid-video or uvx)
 npx hybrid-svg-video check-env
 npx hybrid-svg-video presets
 
-# Or install globally with npm
+# Or install globally via npm
 npm install -g hybrid-svg-video
 
-# Or install Python CLI directly with uv (recommended)
+# Or install Python CLI directly via uv (recommended)
 uv tool install "git+https://github.com/Abdulbosit1215/Hybrid-SVG-VIDEO.git"
 
-# Or from a local clone with all extras (CLI + MCP Server + Local Web Studio + tests)
+# Or clone locally with all extras (CLI + MCP Server + Local Web Studio + dev tests)
 git clone https://github.com/Abdulbosit1215/Hybrid-SVG-VIDEO.git
 cd Hybrid-SVG-VIDEO
 uv sync --extra all
 uv run playwright install chromium
 ```
 
-### 3. External Binaries & GPU/Vulkan Setup
+### 3. External Binaries & GPU Setup
 
-| Binary | Purpose | Install |
+| Binary | Role | Install |
 | --- | --- | --- |
 | **`resvg`** | Parallel SVG rasterization | `winget install linebender.resvg` / `brew install resvg` / `cargo install resvg` |
-| **`ffmpeg` + `ffprobe`** | Overlay, concat, NVENC/x264 encode, verification | `winget install Gyan.FFmpeg` / `brew install ffmpeg` |
-| **`rife-ncnn-vulkan` + `rife-v4.6`** | Vulkan GPU 24 → 60 fps interpolation (**RIFE v4+ required** for 2.5x multiplier) | Download latest release from [nihui/rife-ncnn-vulkan](https://github.com/nihui/rife-ncnn-vulkan/releases), extract, and add to `PATH` (or set `RIFE_BIN` / `RIFE_MODEL_DIR`) |
-| **Playwright Chromium** | Transparent 60 fps Layer 2 capture | `uv run playwright install chromium` |
+| **`ffmpeg` + `ffprobe`** | Overlay, concat, audio mux, encode, verify | `winget install Gyan.FFmpeg` / `brew install ffmpeg` |
+| **`rife-ncnn-vulkan`** + **`rife-v4.6`** | Vulkan GPU 24 → 60 fps interpolation (**RIFE v4+ required**) | Download from [nihui/rife-ncnn-vulkan](https://github.com/nihui/rife-ncnn-vulkan/releases), extract, and add to `PATH` (or set `RIFE_BIN` / `RIFE_MODEL_DIR`) |
+| **Playwright Chromium** | Native 60 fps alpha-channel Layer 2 capture | `uv run playwright install chromium` |
 
-Verify everything in one step:
+Verify your setup:
 
 ```bash
 uv run hybrid-video check-env
 ```
 
-> **CPU-only / Missing GPU fallback:** If Vulkan drivers, `rife-ncnn-vulkan`, or `h264_nvenc` are unavailable, `hybrid-svg-video` automatically falls back to native 60 fps Layer 1 rendering and `libx264` CPU encoding with a clear warning.
-
 ---
 
-## CLI Quick Start
+## Quick Start
 
 ```bash
-# List built-in starter presets
+# List built-in motion presets
 uv run hybrid-video presets
 
-# Scaffold a new project from any preset
+# Scaffold a new project from a preset
 uv run hybrid-video init examples/my_reveal --preset product-reveal
 
-# Static composition lint (catches <text> in Layer 1, missing opaque bg rect, non-deterministic JS)
+# Static composition lint (Layer 1 SVG + Layer 2 HTML rules)
 uv run hybrid-video validate examples/my_reveal
 
-# Fast composite snapshot PNGs (skips RIFE for instant layout inspection)
+# Fast composite snapshots (skips RIFE for instant layout inspection)
 uv run hybrid-video snapshot examples/my_reveal
 
 # Full 60 fps GPU render + ffprobe verification
 uv run hybrid-video render examples/my_reveal
 
-# Launch Local Web Studio UI (dual-layer canvas + timeline scrubber + draggable beat markers + WS render)
+# Launch Local Web Studio UI (dual-layer preview + draggable beat markers + live WS progress)
 uv run hybrid-video studio examples/my_reveal --port 8765
 ```
 
 ### Built-In Motion Presets
 
-| Preset ID | Default Duration | Description |
-| --- | --- | --- |
-| `product-reveal` | `3.5s` | Dark chrome hardware silhouette, specular sweep, and spec pills |
+| Preset ID | Duration | Style & Use Case |
+| --- | :---: | --- |
+| `product-reveal` | `3.5s` | Dark chrome hardware silhouette, specular sweep, and crisp spec pills |
 | `kinetic-title` | `3.0s` | Architectural grid, ambient glow orbs, and kinetic headline card |
-| `metric-counter` | `3.0s` | Telemetry wave & radial progress gauge beneath tabular-numeral KPI counters |
+| `metric-counter` | `3.0s` | Telemetry wave & radial progress gauge beneath tabular-numeral (`tabular-nums`) KPI counters |
 | `logo-outro` | `2.5s` | Converging orbital rings & geometric emblem with clean brand lockup fade |
 
 ---
 
-## MCP Server Setup (Antigravity, Claude Code, Codex, Cursor)
+## MCP Server (Antigravity, Claude Code, Codex, Cursor)
 
-Add `hybrid-svg-video` to your MCP client configuration to expose all 5 authoring & rendering tools (`init_project`, `write_layer`, `capture_snapshots`, `render_video`, `export_skill`):
+Register `hybrid-svg-video` in your MCP client config to expose all **5 authoring & render tools** (`init_project`, `write_layer`, `capture_snapshots`, `render_video`, `export_skill`):
 
 ```json
 {
@@ -105,7 +142,7 @@ Add `hybrid-svg-video` to your MCP client configuration to expose all 5 authorin
       "command": "uv",
       "args": [
         "--directory",
-        "/path/to/hybrid-svg-video",
+        "/path/to/Hybrid-SVG-VIDEO",
         "run",
         "hybrid-video",
         "mcp",
@@ -119,21 +156,20 @@ Add `hybrid-svg-video` to your MCP client configuration to expose all 5 authorin
 
 ---
 
-## Benchmarks (Real Measured Numbers)
+## Benchmarks
 
-Measured on **Windows 11, NVIDIA GeForce GTX 1650 (4 GB VRAM), `resvg 0.51.0` (8 parallel workers), `rife-ncnn-vulkan` (`rife-v4.6`), `ffmpeg 9.1` (`libx264`)** via `uv run hybrid-video benchmark --duration 3.0` (`1920x1080`, `3.0s` = `180` frames, `540` animated SVG paths + `feGaussianBlur` + `feTurbulence`):
+Measured on **Windows 11, NVIDIA GeForce GTX 1650 (4 GB VRAM), `resvg 0.51.0` (8 parallel workers), `rife-ncnn-vulkan` (`rife-v4.6`), `ffmpeg 9.1` (`libx264`)** using `uv run hybrid-video benchmark --duration 3.0` (`1920x1080`, `3.0s` = `180` frames, `540` animated SVG paths + `feGaussianBlur` + `feTurbulence`):
 
-| Mode | Layer 1 (s) | Layer 2 (s) | Encode (s) | Total (s) | Quality vs Native 60 fps |
+| Mode | Layer 1 | Layer 2 | Encode | Total | Quality vs Native 60 fps |
 | --- | ---: | ---: | ---: | ---: | --- |
-| **Native 60 fps** (`resvg` 180 frames) | 13.21 | 10.02 | 5.42 | **28.64** | Reference |
-| **Hybrid 24→60 fps** (`resvg` 72 + RIFE v4.6) | 23.60 | 10.02 | 4.04 | **37.66** | **45.56 dB Avg PSNR** (Min 37.91 dB, MAE 0.568/255) |
+| **Native 60 fps** (`resvg` 180 frames) | 13.21s | 10.02s | 5.42s | **28.64s** | Reference |
+| **Hybrid 24→60 fps** (`resvg` 72 + RIFE v4.6) | 23.60s | 10.02s | 4.04s | **37.66s** | **45.56 dB Avg PSNR** (Min `37.91 dB`, MAE `0.568/255`) |
 
-- **Visual fidelity:** RIFE v4.6 achieves **45.56 dB average PSNR** (sub-pixel MAE `0.568 / 255`) on smooth vector motion while Layer 2 typography remains 100% pixel-exact native 60 fps.
-- **Speed crossover:** Because parallel Rust `resvg 0.51.0` renders moderate scenes at ~73 ms/frame effective across cores, Native 60 fps is faster on entry-level GPUs (GTX 1650) for moderately heavy SVGs. RIFE overtakes Native 60 fps when per-frame Layer 1 rasterization exceeds ~170 ms/frame (ultra-heavy filter graphs / 4K scenes) or on faster Vulkan GPUs (RTX 3060/4070+ class). Toggle `"use_rife": false` per scene or pass `--no-rife` anytime.
+> **Engineering Takeaway:** RIFE v4.6 delivers near-lossless motion (**45.56 dB PSNR**, sub-pixel MAE) while Layer 2 typography stays pixel-exact at native 60 fps. Because parallel Rust `resvg 0.51.0` is fast (~73 ms/frame effective), Native 60 fps is faster on entry-level GPUs (GTX 1650) for moderately heavy SVGs, whereas RIFE wins when Layer 1 exceeds ~170 ms/frame (ultra-dense filter graphs / 4K scenes) or on RTX 3060/4070+ GPUs. Set `"use_rife": false` per scene or pass `--no-rife` anytime.
 
 ---
 
-## Development & Tests
+## Development
 
 ```bash
 uv run ruff check src tests scripts
@@ -142,4 +178,4 @@ uv run pytest -v
 
 ## License
 
-Apache-2.0 — see [LICENSE](LICENSE).
+Licensed under the **Apache License 2.0** — see [LICENSE](LICENSE) for details.
